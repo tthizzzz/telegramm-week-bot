@@ -1,0 +1,60 @@
+import telebot
+import os
+from datetime import datetime
+
+TOKEN = os.getenv("BOT_TOKEN")
+bot = telebot.TeleBot(TOKEN)
+
+data = {}
+COEF = 1.15
+
+def week():
+    return datetime.now().isocalendar()[1]
+
+def day():
+    return datetime.now().strftime("%A")
+
+@bot.message_handler(commands=['add'])
+def add_value(message):
+    try:
+        value = int(message.text.split()[1])
+        w = week()
+        d = day()
+
+        if w not in data:
+            data[w] = {}
+
+        data[w][d] = value
+
+        bot.reply_to(
+            message,
+            f"{d}: {value} шт\nС коэф.: {int(value * COEF)}"
+        )
+    except:
+        bot.reply_to(message, "Формат: /add 12000")
+
+@bot.message_handler(commands=['week'])
+def week_summary(message):
+    w = week()
+    if w not in data:
+        bot.reply_to(message, "Нет данных за неделю")
+        return
+
+    raw = sum(data[w].values())
+    coef_sum = int(raw * COEF)
+    bonus = int(coef_sum * 0.15) if raw > 50000 else 0
+    total = coef_sum + bonus
+
+    text = "📊 Неделя:\n"
+    for d, v in data[w].items():
+        text += f"{d}: {v} → {int(v*COEF)}\n"
+
+    text += f"\nДо коэф.: {raw}"
+    text += f"\nС коэф.: {coef_sum}"
+    if bonus:
+        text += f"\nБонус +15%: {bonus}"
+    text += f"\n\nИТОГ: {total}"
+
+    bot.reply_to(message, text)
+
+bot.polling()
